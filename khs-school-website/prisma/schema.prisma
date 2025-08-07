@@ -1,0 +1,271 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  password    String
+  firstName   String
+  lastName    String
+  phone       String?
+  address     String?
+  dateOfBirth DateTime?
+  role        Role     @default(STUDENT)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  student Student?
+  teacher Teacher?
+  admin   Admin?
+  
+  // Auth sessions
+  sessions Session[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Student {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  studentId    String   @unique
+  admissionNo  String   @unique
+  class        String
+  section      String
+  rollNumber   String
+  guardian     String
+  guardianPhone String
+  admissionDate DateTime
+  status       StudentStatus @default(ACTIVE)
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Relations
+  enrollments Enrollment[]
+  grades      Grade[]
+  payments    Payment[]
+  attendances Attendance[]
+}
+
+model Teacher {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  teacherId    String   @unique
+  qualification String
+  experience   Int
+  subjects     String // JSON array of subjects
+  joiningDate  DateTime
+  salary       Float?
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Relations
+  courses    Course[]
+  grades     Grade[]
+  attendances Attendance[]
+}
+
+model Admin {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  adminId   String   @unique
+  position  String
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Course {
+  id          String   @id @default(cuid())
+  name        String
+  code        String   @unique
+  description String?
+  credits     Int
+  semester    String
+  teacherId   String
+  
+  teacher Teacher @relation(fields: [teacherId], references: [id])
+  
+  // Relations
+  enrollments Enrollment[]
+  grades      Grade[]
+  attendances Attendance[]
+}
+
+model Enrollment {
+  id        String   @id @default(cuid())
+  studentId String
+  courseId  String
+  enrolledAt DateTime @default(now())
+  
+  student Student @relation(fields: [studentId], references: [id])
+  course  Course  @relation(fields: [courseId], references: [id])
+  
+  @@unique([studentId, courseId])
+}
+
+model Grade {
+  id         String   @id @default(cuid())
+  studentId  String
+  courseId   String
+  teacherId  String
+  marks      Float
+  maxMarks   Float
+  examType   ExamType
+  examDate   DateTime
+  remarks    String?
+  createdAt  DateTime @default(now())
+  
+  student Student @relation(fields: [studentId], references: [id])
+  course  Course  @relation(fields: [courseId], references: [id])
+  teacher Teacher @relation(fields: [teacherId], references: [id])
+}
+
+model Attendance {
+  id        String         @id @default(cuid())
+  studentId String
+  courseId  String
+  teacherId String
+  date      DateTime
+  status    AttendanceStatus
+  remarks   String?
+  
+  student Student @relation(fields: [studentId], references: [id])
+  course  Course  @relation(fields: [courseId], references: [id])
+  teacher Teacher @relation(fields: [teacherId], references: [id])
+  
+  @@unique([studentId, courseId, date])
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  studentId     String
+  amount        Float
+  feeType       FeeType
+  description   String
+  paymentMethod PaymentMethod
+  transactionId String?
+  receiptNo     String        @unique
+  dueDate       DateTime
+  paidDate      DateTime?
+  status        PaymentStatus @default(PENDING)
+  createdAt     DateTime      @default(now())
+  
+  student Student @relation(fields: [studentId], references: [id])
+}
+
+model Event {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  date        DateTime
+  location    String?
+  imageUrl    String?
+  category    EventCategory
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Notice {
+  id        String   @id @default(cuid())
+  title     String
+  content   String
+  priority  Priority @default(NORMAL)
+  targetRole Role?   // If null, visible to all
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Facility {
+  id          String @id @default(cuid())
+  name        String
+  description String
+  imageUrl    String?
+  category    String
+  capacity    Int?
+}
+
+// Enums
+enum Role {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+enum StudentStatus {
+  ACTIVE
+  INACTIVE
+  GRADUATED
+  TRANSFERRED
+}
+
+enum ExamType {
+  QUIZ
+  MIDTERM
+  FINAL
+  ASSIGNMENT
+  PROJECT
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum FeeType {
+  TUITION
+  LIBRARY
+  LABORATORY
+  SPORTS
+  TRANSPORT
+  HOSTEL
+  EXAMINATION
+  MISCELLANEOUS
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  BANK_TRANSFER
+  ONLINE
+  UPI
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum EventCategory {
+  ACADEMIC
+  SPORTS
+  CULTURAL
+  ANNOUNCEMENT
+  HOLIDAY
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
